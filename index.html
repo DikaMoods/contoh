@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; font-family: sans-serif; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 10px; }
+        :root {
+    --primary-color: #ff9a9e;
+    --secondary-color: #fecfef;
+    --bg-gradient: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+    --text-color: #333;
+    --glass-bg: rgba(255, 255, 255, 0.90);
+    --glass-border: rgba(255, 255, 255, 0.6);
+    --accent-pink: #d63384;
+    --accent-purple: #8e44ad;
+    --spotify-green: #1DB954;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Quicksand', sans-serif;
+    background-image: var(--bg-gradient);
+    color: var(--text-color);
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+}
+
+/* --- Modal Overlay (Gatekeeper) --- */
+.modal-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    opacity: 1;
+    transition: opacity 0.8s ease, visibility 0.8s;
+}
+
+.modal-overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.modal-content {
+    padding: 40px;
+    text-align: center;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    max-width: 90%;
+    width: 400px;
+}
+
+.note {
+    font-size: 0.9rem;
+    color: #666;
+    margin: 10px 0 25px;
+    font-style: italic;
+}
+
+.start-btn {
+    padding: 12px 30px;
+    background: var(--accent-pink);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    font-size: 1.1rem;
+    font-family: 'Quicksand', sans-serif;
+    cursor: pointer;
+    box-shadow: 0 5px 15px rgba(214, 51, 132, 0.4);
+    transition: transform 0.2s;
+}
+
+.start-btn:active { transform: scale(0.95); }
+
+/* --- Music UI & Popup --- */
+.music-container {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.music-popup {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 15px;
+    padding: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    width: 300px; /* Lebar pas untuk Spotify embed */
+    transform-origin: bottom left;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    opacity: 1;
+    transform: scale(1);
+    margin-bottom: 5px;
+}
+
+.music-popup.minimized {
+    opacity: 0;
+    transform: scale(0);
+    height: 0;
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+}
+
+.popup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 0 5px;
+    font-size: 0.9rem;
+    color: var(--accent-purple);
+    font-weight: bold;
+}
+
+.popup-header i {
+    cursor: pointer;
+    color: #888;
+}
+
+.music-btn {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: linear-gradient(45deg, #1DB954, #1ed760);
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: transform 0.3s ease;
+}
+
+.music-btn:hover { transform: scale(1.1); }
+.music-btn:active { transform: scale(0.95); }
+
+.pulse-anim {
+    animation: pulse-shadow 2s infinite;
+}
+
+@keyframes pulse-shadow {
+    0% { box-shadow: 0 0 0 0 rgba(214, 51, 132, 0.7); }
+    70% { box-shadow: 0 0 0 15px rgba(214, 51, 132, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(214, 51, 132, 0); }
+}
+
+/* --- Layout & Scroll --- */
+.scroll-container {
+    height: 100%;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+    position: relative;
+    z-index: 2;
+}
+
+.page {
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    scroll-snap-align: start;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    position: relative;
+}
+
+#heartCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* --- Glass Card Fix --- */
+.glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 30px;
+    width: 100%;
+    max-width: 600px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    max-height: 80dvh;
+    opacity: 0;
+    transform: translateY(30px);
+    transition: all 0.8s ease-out;
+}
+
+.modal-content.glass-card {
+    opacity: 1 !important;
+    transform: translateY(0) !important;
+    max-height: unset;
+}
+
+.glass-card.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Scrollable Text Area inside Card */
+.scrollable-text {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding: 10px;
+    margin-bottom: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary-color) transparent;
+}
+
+.scrollable-text::-webkit-scrollbar {
+    width: 4px;
+}
+.scrollable-text::-webkit-scrollbar-thumb {
+    background-color: var(--primary-color);
+    border-radius: 4px;
+}
+
+/* --- Typography --- */
+.title {
+    font-family: 'Dancing Script', cursive;
+    font-size: 2.5rem;
+    margin-bottom: 15px;
+    color: var(--accent-pink);
+    line-height: 1.2;
+    flex-shrink: 0;
+}
+
+.subtitle {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    margin-bottom: 15px;
+    color: var(--accent-purple);
+    flex-shrink: 0;
+}
+
+.styled-text p {
+    font-size: 1rem;
+    line-height: 1.6;
+    margin-bottom: 12px;
+    color: #444;
+    text-align: justify;
+    word-wrap: break-word;
+}
+
+.intro {
+    font-weight: 600;
+    text-align: center !important;
+    color: var(--accent-purple);
+}
+
+.highlight {
+    color: var(--accent-pink);
+    font-weight: 700;
+}
+
+.script-accent {
+    font-family: 'Sacramento', cursive;
+    font-size: 1.5em;
+    color: var(--accent-pink);
+    line-height: 0;
+    vertical-align: -3px;
+}
+
+.bold-accent {
+    font-weight: 700;
+    color: #d63384;
+    background: linear-gradient(to right, #d63384, #9b59b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.italic-serif {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    color: #666;
+    font-weight: 500;
+}
+
+.heart-text {
+    color: #ff4757;
+    font-weight: bold;
+}
+
+.closing {
+    text-align: center !important;
+    font-family: 'Dancing Script', cursive;
+    font-size: 1.6rem;
+    margin-top: 20px;
+    color: var(--accent-purple);
+}
+
+.signature {
+    font-family: 'Sacramento', cursive;
+    font-size: 1.8rem;
+    text-align: right;
+    color: var(--text-color);
+}
+
+.scroll-indicator {
+    font-size: 0.8rem;
+    color: #888;
+    margin-top: 5px;
+    animation: bounce 2s infinite;
+    flex-shrink: 0;
+}
+
+/* --- Gallery Section --- */
+.gallery-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 1000px;
+}
+
+.polaroid {
+    background: #fff;
+    padding: 10px 10px 40px 10px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    transform: rotate(-3deg);
+    transition: transform 0.3s ease;
+    width: 220px;
+    max-width: 40vw;
+    z-index: 10;
+}
+
+.polaroid:hover {
+    transform: rotate(0) scale(1.05);
+    z-index: 20;
+}
+
+.right-polaroid {
+    transform: rotate(3deg);
+}
+
+.photo-wrapper {
+    width: 100%;
+    aspect-ratio: 4/5;
+    overflow: hidden;
+    background: #f0f0f0;
+}
+
+.photo-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.caption {
+    position: absolute;
+    bottom: 5px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    font-family: 'Dancing Script', cursive;
+    font-size: 1.5rem;
+    color: #333;
+}
+
+.center-love {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 15;
+}
+
+.floating-text {
+    font-family: 'Dancing Script', cursive;
+    font-size: 2rem;
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    animation: float 3s ease-in-out infinite;
+}
+
+.beat-anim {
+    font-size: 3.5rem;
+    color: #ff4757;
+    animation: heartbeat 1.5s infinite;
+    filter: drop-shadow(0 0 10px rgba(255, 71, 87, 0.5));
+}
+
+/* Animations */
+@keyframes bounce {
+    0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+    40% {transform: translateY(-5px);}
+    60% {transform: translateY(-3px);}
+}
+
+@keyframes float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+    100% { transform: translateY(0px); }
+}
+
+@keyframes heartbeat {
+    0% { transform: scale(1); }
+    14% { transform: scale(1.2); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.2); }
+    70% { transform: scale(1); }
+}
+
+.float-anim { animation: float 5s ease-in-out infinite; }
+.float-anim-delayed { animation: float 5s ease-in-out infinite 2.5s; }
+
+/* --- Mobile Responsive --- */
+@media (max-width: 768px) {
+    .glass-card {
+        padding: 20px 15px;
+        max-width: 90%;
+    }
+    
+    .title { font-size: 2rem; }
+    .subtitle { font-size: 1.8rem; }
+    .styled-text p { font-size: 0.95rem; }
+    
+    .gallery-wrapper {
+        flex-direction: column;
+        gap: 30px;
+    }
+    
+    .polaroid {
+        width: 200px;
+        max-width: 60vw;
+    }
+    
+    .center-love {
+        order: -1;
+        margin-bottom: 10px;
+    }
+    .music-popup {
+        width: 280px;
+    }
+}
+    </style>
+</head>
+<body>
+    <!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Special for DikaMods & Contoh</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Kombinasi Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Quicksand:wght@400;500;700&family=Sacramento&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Background Animation Canvas -->
+    <canvas id="heartCanvas"></canvas>
+
+    <!-- WELCOME MODAL (POP UP AWAL) -->
+    <div id="welcomeModal" class="modal-overlay">
+        <div class="modal-content glass-card">
+            <h1 class="title">Special for You</h1>
+            <p>DikaMods & Contoh</p>
+            <p class="note">Disarankan memutar lagu di player Spotify yang muncul nanti.</p>
+            <button id="startBtn" class="start-btn">
+                <i class="fas fa-heart"></i> Buka & Lihat
+            </button>
+        </div>
+    </div>
+
+    <!-- Music Control (Popup Player) -->
+    <div class="music-container">
+        <!-- Spotify Embed Popup -->
+        <div id="musicPopup" class="music-popup minimized">
+            <div class="popup-header">
+                <span>Spotify Playlist</span>
+                <i class="fas fa-times" id="closePopupBtn"></i>
+            </div>
+            <!-- Spotify Iframe -->
+            <iframe style="border-radius:12px" src="https://open.spotify.com/embed/album/35IqtcK73WJLJsU6L6GTOu?utm_source=generator" width="100%" height="152" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+        </div>
+
+        <!-- Tombol Floating Musik -->
+        <button id="musicBtn" class="music-btn">
+            <i class="fab fa-spotify" id="musicIcon"></i>
+        </button>
+    </div>
+
+    <main class="scroll-container">
+        
+        <!-- Section 1: Intro -->
+        <section class="page" id="page1">
+            <div class="glass-card fade-in-up">
+                <h1 class="title">Selamat Datang Sayang</h1>
+                <div class="scrollable-text styled-text">
+                    <p class="intro">Haiii Kakaaa, <span class="highlight">Selamat Tahun Baru ya!</span> 🎉</p>
+                    
+                    <p>
+                        Dedee berharap tahun ini kita bisa <span class="script-accent">lebih bahagia</span> lagi. 
+                        Dedee nda nyangka kita sudah pacaran selama 
+                        <span class="bold-accent">2 Tahun Lebih</span>, 
+                        dan Dedee <span class="heart-text">cinta banget</span> sama Kaka.
+                    </p>
+
+                    <p>
+                        Semoga di tahun baru ini, kita bisa <span class="italic-serif">bersama selalu</span>, 
+                        tanpa putus nyambung lagi. Dedee akan berusaha jadi lebih baik, 
+                        lebih mengerti, dan lebih sayang ke Kaka.
+                    </p>
+
+                    <p>
+                        Yaaaa Kakaaa, Dedee mau kita berdua bersama, 
+                        <span class="script-accent">hidup ber-3</span>, 
+                        dan punya keluarga kecil nanti. 👨‍👩‍👧
+                    </p>
+
+                    <p>
+                        Dedee selalu do'ain Kaka supaya sukses, belajarnya semangat, 
+                        dan kalo ada masalah, <span class="underline-text">cerita ke Dedee</span>, 
+                        karena Kaka itu <strong>penting banget</strong> bagi Dedee.
+                    </p>
+
+                    <p>
+                        Maap ya kalo Dedee <span class="wavy-text">posessif</span> atau cengeng, 
+                        maap Dedee gampang sakit hati kalo Kaka cuek dan bentak Dede.
+                    </p>
+
+                    <p>
+                        Semoga tahun ini kita bisa jadi pasangan yang lebih dewasa, 
+                        lebih mengerti satu sama lain. Dedee berharap besar ke Kaka, 
+                        supaya kita selalu bersama <span class="script-accent">sampai maut memisahkan</span>.
+                    </p>
+
+                    <p class="closing">I LOVE YOU SO MUCH! ❤️</p>
+                </div>
+                <div class="scroll-indicator">
+                    <small>Scroll ke bawah</small>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Surat untuk cwek -->
+        <section class="page" id="page2">
+            <div class="glass-card fade-in-up">
+                <h2 class="subtitle">Dear Contoh,</h2>
+                <div class="scrollable-text styled-text">
+                    <p>
+                        Sayangku nama cwe lu, <span class="highlight">selamat tahun baru 2026!</span> 🎇 
+                        Rasanya baru kemarin kita mulai jalan bareng, tapi ternyata kita sudah melewati 
+                        <span class="bold-accent">dua tahun</span> yang luar biasa. 
+                        Terima kasih ya, Ayang, sudah menjadi pasangan terbaik yang pernah ada di hidupku.
+                    </p>
+                    <p>
+                        Makasih karena Ayang sudah <span class="italic-serif">sabar menghadapi ego aku</span>, 
+                        selalu ada di saat aku senang maupun sulit, dan nggak pernah menyerah sama hubungan kita. 
+                        Dua tahun ini bukan waktu yang sebentar, tapi bersama Ayang, semuanya terasa begitu berharga.
+                    </p>
+                    <p>
+                        Di tahun yang baru ini, aku cuma berharap kita tetap bisa jadi 
+                        <span class="script-accent">tim yang hebat</span>, makin dewasa, dan makin sayang satu sama lain. 
+                        <span class="heart-text">I love you more than words can say</span>, Ayang. 
+                        Mari buat lebih banyak kenangan indah di 2026! 2025 kan udah lewat hehe.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Pesan Penutup -->
+        <section class="page" id="page3">
+            <div class="glass-card fade-in-up">
+                <h2 class="subtitle">Our Journey</h2>
+                <div class="scrollable-text styled-text">
+                    <p>
+                        Terima kasih tak terhingga karena telah menjadi bagian terpenting dalam setiap babak perjalanan hidupku. 
+                        Dua tahun ini bukan akhir, melainkan <span class="highlight">awal dari babak baru</span> 
+                        kisah cinta kita yang tak akan pernah usai.
+                    </p>
+                    <p>
+                        Setiap hari bersamamu adalah anugerah, dan aku percaya bahwa perjuangan kita bersama adalah kunci 
+                        untuk membangun masa depan yang penuh cinta. Dengan bergandengan tangan, 
+                        kita akan menghadapi setiap tantangan dan merayakan setiap kemenangan.
+                    </p>
+                    <p>Aku mencintaimu, kini dan selamanya. Mari kita lanjutkan petualangan ini.</p>
+                    <br>
+                    <p class="signature">Dengan seluruh cinta, <br>— By DikaMods</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Galeri Foto -->
+        <section class="page" id="page4">
+            <div class="gallery-wrapper">
+                <div class="polaroid left-polaroid float-anim">
+                    <div class="photo-wrapper">
+                        <!-- Foto (Cowok) -->
+                        <img src="https://files.catbox.moe/loqiey.jpg" alt="DikaMods">
+                        </div>
+                    <div class="caption">My Boy</div>
+                </div>
+                
+                <div class="center-love">
+                    <div class="floating-text">Forever Us</div>
+                    <i class="fas fa-heart beat-anim"></i>
+                </div>
+
+                <div class="polaroid right-polaroid float-anim-delayed">
+                    <div class="photo-wrapper">
+                        <!-- Foto (Cewek) -->
+                        <img src="https://files.catbox.moe/loqiey.jpg" alt="DikaMods">
+                    </div>
+                    <div class="caption">My Girl</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
+    <script>document.addEventListener('DOMContentLoaded', () => {
+    // --- UI Elements ---
+    const musicBtn = document.getElementById('musicBtn');
+    const musicPopup = document.getElementById('musicPopup');
+    const closePopupBtn = document.getElementById('closePopupBtn');
+    const startBtn = document.getElementById('startBtn');
+    const welcomeModal = document.getElementById('welcomeModal');
+
+    // 1. Start Interaction - Gatekeeper Modal
+    startBtn.addEventListener('click', () => {
+        // Hide Welcome Modal
+        welcomeModal.classList.add('hidden');
+        // Show Music Popup so user can play manually
+        musicPopup.classList.remove('minimized');
+    });
+
+    // 2. Floating Button Logic (Toggle Popup)
+    musicBtn.addEventListener('click', () => {
+        musicPopup.classList.toggle('minimized');
+    });
+
+    // 3. Close popup specific button
+    closePopupBtn.addEventListener('click', () => {
+        musicPopup.classList.add('minimized');
+    });
+
+    // --- Intersection Observer for Content Animation ---
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.querySelector('.glass-card')?.classList.add('visible');
+            }
+        });
+    }, { threshold: 0.2 });
+
+    document.querySelectorAll('section').forEach(section => {
+        observer.observe(section);
+    });
+
+    // --- Canvas Heart Animation ---
+    const canvas = document.getElementById('heartCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+    let hearts = [];
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    class Heart {
+        constructor() {
+            this.reset();
+        }
+        reset() {
+            this.x = Math.random() * width;
+            this.y = Math.random() * -height;
+            this.size = Math.random() * 15 + 8;
+            this.speed = Math.random() * 2 + 0.5;
+            this.opacity = Math.random() * 0.5 + 0.1;
+        }
+        update() {
+            this.y += this.speed;
+            if (this.y > height) this.reset();
+        }
+        draw() {
+            ctx.fillStyle = `rgba(255, 71, 87, ${this.opacity})`;
+            ctx.beginPath();
+            let topCurveHeight = this.size * 0.3;
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.moveTo(0, topCurveHeight);
+            ctx.bezierCurveTo(0, 0, -this.size/2, 0, -this.size/2, topCurveHeight);
+            ctx.bezierCurveTo(-this.size/2, (this.size+topCurveHeight)/2, 0, (this.size+topCurveHeight)/2 + this.size/2, 0, this.size);
+            ctx.bezierCurveTo(0, (this.size+topCurveHeight)/2 + this.size/2, this.size/2, (this.size+topCurveHeight)/2, this.size/2, topCurveHeight);
+            ctx.bezierCurveTo(this.size/2, 0, 0, 0, 0, topCurveHeight);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    const heartCount = window.innerWidth < 768 ? 30 : 60;
+    for(let i=0; i<heartCount; i++) hearts.push(new Heart());
+
+    function animate() {
+        ctx.clearRect(0, 0, width, height);
+        hearts.forEach(h => { h.update(); h.draw(); });
+        requestAnimationFrame(animate);
+    }
+    animate();
+});</script>
+</body>
+</html>
